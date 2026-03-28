@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IdeaArena Niños - Supervivencia en la Isla</title>
+    <link rel="stylesheet" href="../../style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+</head>
+<body style="overflow:hidden;">
+    <div class="background-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+        <div class="shape shape-3"></div>
+    </div>
+
+    <!-- CROWDPARTY TOP BAR -->
+    <div class="crowdparty-nav">
+        <a href="../index_ninos.html" class="nav-btn">← Salir</a>
+        <div class="counter-pill">
+            <span id="q-num">1</span> de <span id="q-total"></span>
+        </div>
+    </div>
+
+    <!-- MAIN GAME AREA -->
+    <main class="crowd-game-screen" id="game-container">
+        <!-- LOBBY -->
+        <div id="lobby" class="screen-view active">
+            <div class="game-icon-huge">🌴</div>
+            <h1 class="mega-title gradient-text">Supervivencia en la Isla</h1>
+            <p class="subtitle">Toma decisiones para sobrevivir en una isla desierta.</p>
+            <div class="players-waiting">¡Todo listo para empezar!</div>
+            <button class="btn-start-massive" onclick="startGame()">¡EMPEZAR JUEGO!</button>
+        </div>
+
+        <!-- PLAYING -->
+        <div id="playing" class="screen-view">
+            <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+            
+            <div class="question-board">
+                <h2 id="q-title" class="q-title text-shadow">Pregunta</h2>
+                <h3 id="q-desc" class="q-desc">Descripción</h3>
+            </div>
+
+            <div id="options-grid" class="options-view ab">
+                <!-- Renderizado por JS -->
+            </div>
+            
+            <button id="next-btn" class="btn-next hidden" onclick="nextQ()">Siguiente ➡️</button>
+        </div>
+    </main>
+
+    <!-- LOGIC -->
+    <script>
+        const gameType = "ab";
+        const db = [{"q":"El Refugio","d":"Empieza a llover y necesitas un lugar para dormir.","a":"Dormir en una cueva oscura","b":"Armar una tienda con hojas de palmera"},{"q":"Encontrar Comida","d":"Tienes mucha hambre en la isla desierta.","a":"Subir a un árbol por un coco","b":"Intentar pescar con un palo afilado"},{"q":"Fuego Calentito","d":"Necesitas fuego para calentarte en la noche.","a":"Frotar dos palos con mucha fuerza","b":"Usar las gafas de sol para concentrar la luz"},{"q":"El Encuentro","d":"Ves un mono salvaje que tiene una fruta brillante.","a":"Intentar quitársela rápidamente","b":"Ofrecerle tu collar brillante a cambio"},{"q":"El Rescate","d":"Ves un barco a lo lejos en el mar.","a":"Hacer señales de humo grandes","b":"Gritar y mover los brazos corriendo por la arena"},
+{"q": "Sed Intensa", "d": "Tienes mucha sed y no hay río cerca.", "a": "Buscar agua en hojas grandes", "b": "Beber agua del océano"},
+{"q": "El Compañero", "d": "Encuentras un lorito simpático en la isla.", "a": "Intentar enseñarle a hablar", "b": "Dejarlo en paz en su árbol"},
+{"q": "Las Huellas", "d": "Encuentras unas huellas misteriosas grandes en la arena.", "a": "Seguir las huellas por curiosidad", "b": "Ir en dirección contraria por si acaso"},
+{"q": "Tormenta Fuerte", "d": "Empiezan vientos muy fuertes llenos de arena.", "a": "Esconderte dentro de una cueva", "b": "Atarte a un árbol grande"},
+{"q": "El Tesoro", "d": "Desentierras un cofre antiguo y parece tener llave.", "a": "Romperlo con una roca pesada", "b": "Buscar la llave en la playa"}
+];
+        let idx = 0;
+        let timerInterval;
+
+        document.getElementById('q-total').innerText = db.length;
+
+        function startGame() {
+            document.getElementById('lobby').classList.remove('active');
+            document.getElementById('playing').classList.add('active');
+            loadQ();
+        }
+
+        function loadQ() {
+            const q = db[idx];
+            document.getElementById('q-num').innerText = idx + 1;
+            document.getElementById('q-title').innerText = q.q || q.title || "¿Verdadero o Falso?";
+            document.getElementById('q-desc').innerText = q.d || (q.clues ? q.clues.join(' - ') : "");
+            document.getElementById('next-btn').classList.add('hidden');
+            
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            
+            if (gameType === 'ab') {
+                grid.innerHTML = '<div class="cp-option cp-red" onclick="revealAB()">' + q.a + '</div>' +
+                                 '<div class="cp-vs">VS</div>' +
+                                 '<div class="cp-option cp-blue" onclick="revealAB()">' + q.b + '</div>';
+            } else if (gameType === 'quiz') {
+                grid.innerHTML = q.opts.map((opt, i) => '<div class="cp-option cp-color-' + i + '" onclick="revealQuiz(' + i + ', ' + q.ans + ')">' + opt + '</div>').join('');
+            } else if (gameType === 'tf') {
+                grid.innerHTML = '<div class="cp-option cp-blue" onclick="revealTF(true, ' + q.ans + ')">VERDADERO</div>' +
+                                 '<div class="cp-option cp-red" onclick="revealTF(false, ' + q.ans + ')">FALSO</div>';
+            } else if (gameType === 'reveal') {
+                grid.innerHTML = '<button class="btn-primary" style="font-size:2rem; padding: 2rem;" onclick="revealAns(\'' + q.ans + '\')">Revelar Respuesta</button>' +
+                                 '<h1 id="reveal-text" class="hidden text-shadow" style="font-size: 3rem; margin-top: 2rem; color: #fff;">' + q.ans + '</h1>';
+            } else if (gameType === 'timer') {
+                grid.innerHTML = '<div class="mega-timer text-shadow" id="mega-time">' + q.time + '</div>' +
+                                 '<button class="btn-primary" onclick="startTimer(' + q.time + ')">Iniciar Tiempo</button>';
+            }
+
+            resetTimerBar();
+        }
+
+        function resetTimerBar() {
+            const bar = document.getElementById('timer-fill');
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            setTimeout(() => {
+                bar.style.transition = 'width 15s linear';
+                bar.style.width = '0%';
+            }, 50);
+        }
+
+        function showNextBtn() {
+            document.getElementById('next-btn').classList.remove('hidden');
+        }
+
+        function nextQ() {
+            idx++;
+            if (idx >= db.length) { 
+                alert("¡Juego terminado! Regresando al menú."); 
+                window.location.href = "../index_ninos.html"; 
+            } else { 
+                loadQ(); 
+            }
+        }
+
+        // Action Handlers
+        window.revealAB = () => showNextBtn();
+        window.revealQuiz = (sel, ans) => {
+            const opts = document.querySelectorAll('.cp-option');
+            opts.forEach((o, i) => {
+                if(i === ans) o.classList.add('correct');
+                else o.classList.add('wrong');
+            });
+            showNextBtn();
+        };
+        window.revealTF = (sel, ans) => {
+            const opts = document.querySelectorAll('.cp-option');
+            if(ans) { opts[0].classList.add('correct'); opts[1].classList.add('wrong'); }
+            else { opts[1].classList.add('correct'); opts[0].classList.add('wrong'); }
+            showNextBtn();
+        };
+        window.revealAns = (ans) => {
+            document.getElementById('reveal-text').classList.remove('hidden');
+            showNextBtn();
+        };
+        window.startTimer = (t) => {
+            let left = t;
+            document.getElementById('mega-time').innerText = left;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                left--;
+                document.getElementById('mega-time').innerText = left;
+                if(left <= 0) {
+                    clearInterval(timerInterval);
+                    showNextBtn();
+                }
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

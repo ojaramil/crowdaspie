@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IdeaArena Niños - ¿Tú qué prefieres?</title>
+    <link rel="stylesheet" href="../../style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+</head>
+<body style="overflow:hidden;">
+    <div class="background-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+        <div class="shape shape-3"></div>
+    </div>
+
+    <!-- CROWDPARTY TOP BAR -->
+    <div class="crowdparty-nav">
+        <a href="../index_ninos.html" class="nav-btn">← Salir</a>
+        <div class="counter-pill">
+            <span id="q-num">1</span> de <span id="q-total"></span>
+        </div>
+    </div>
+
+    <!-- MAIN GAME AREA -->
+    <main class="crowd-game-screen" id="game-container">
+        <!-- LOBBY -->
+        <div id="lobby" class="screen-view active">
+            <div class="game-icon-huge">🤔</div>
+            <h1 class="mega-title gradient-text">¿Tú qué prefieres?</h1>
+            <p class="subtitle">Preguntas divertidas de elegir entre dos cosas locas.</p>
+            <div class="players-waiting">¡Todo listo para empezar!</div>
+            <button class="btn-start-massive" onclick="startGame()">¡EMPEZAR JUEGO!</button>
+        </div>
+
+        <!-- PLAYING -->
+        <div id="playing" class="screen-view">
+            <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+            
+            <div class="question-board">
+                <h2 id="q-title" class="q-title text-shadow">Pregunta</h2>
+                <h3 id="q-desc" class="q-desc">Descripción</h3>
+            </div>
+
+            <div id="options-grid" class="options-view ab">
+                <!-- Renderizado por JS -->
+            </div>
+            
+            <button id="next-btn" class="btn-next hidden" onclick="nextQ()">Siguiente ➡️</button>
+        </div>
+    </main>
+
+    <!-- LOGIC -->
+    <script>
+        const gameType = "ab";
+        const db = [{"q":"Comida Loca","d":"¿Qué prefieres comer por un año?","a":"Pizza con sabor a brócoli","b":"Brócoli con sabor a pizza"},{"q":"Mascota Extrema","d":"¿A quién elegirías como mascota?","a":"Un dinosaurio del tamaño de un perro","b":"Un perro del tamaño de un dinosaurio"},{"q":"Cambio de Cuerpo","d":"¿Qué preferirías tener?","a":"Dedos de los pies que parezcan manos pequeñas","b":"Orejas gigantes de elefante funcionales"},{"q":"Vivir en Fantasía","d":"¿Dónde preferirías vivir por un mes?","a":"En un castillo hecho de nubes","b":"En una casa bajo el mar gigante"},{"q":"Habilidad Divertida","d":"¿Qué habilidad inútil te gustaría tener?","a":"Hablar el idioma de las ardillas","b":"Saltar 10 metros de altura pero solo hacia atrás"},
+{"q": "Viaje Mágico", "d": "¿En qué preferirías viajar?", "a": "En una alfombra voladora", "b": "En un dragón gigante"},
+{"q": "Comida Mágica", "d": "Si pudieras comer solo un postre para siempre...", "a": "Helado que nunca se derrite", "b": "Pastel que cambia de sabor"},
+{"q": "Súper Sentido", "d": "¿Qué sentido preferirías mejorar al máximo?", "a": "Vista de águila", "b": "Olfato de perro rastreador"},
+{"q": "Exploración", "d": "¿A dónde preferirías ir de excursión?", "a": "A la era de los dinosaurios", "b": "A la ciudad del futuro"},
+{"q": "Juguete Viviente", "d": "¿Qué juguete preferirías que cobrara vida?", "a": "Un oso de peluche tierno", "b": "Un robot de acción ruidoso"}
+];
+        let idx = 0;
+        let timerInterval;
+
+        document.getElementById('q-total').innerText = db.length;
+
+        function startGame() {
+            document.getElementById('lobby').classList.remove('active');
+            document.getElementById('playing').classList.add('active');
+            loadQ();
+        }
+
+        function loadQ() {
+            const q = db[idx];
+            document.getElementById('q-num').innerText = idx + 1;
+            document.getElementById('q-title').innerText = q.q || q.title || "¿Verdadero o Falso?";
+            document.getElementById('q-desc').innerText = q.d || (q.clues ? q.clues.join(' - ') : "");
+            document.getElementById('next-btn').classList.add('hidden');
+            
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            
+            if (gameType === 'ab') {
+                grid.innerHTML = '<div class="cp-option cp-red" onclick="revealAB()">' + q.a + '</div>' +
+                                 '<div class="cp-vs">VS</div>' +
+                                 '<div class="cp-option cp-blue" onclick="revealAB()">' + q.b + '</div>';
+            } else if (gameType === 'quiz') {
+                grid.innerHTML = q.opts.map((opt, i) => '<div class="cp-option cp-color-' + i + '" onclick="revealQuiz(' + i + ', ' + q.ans + ')">' + opt + '</div>').join('');
+            } else if (gameType === 'tf') {
+                grid.innerHTML = '<div class="cp-option cp-blue" onclick="revealTF(true, ' + q.ans + ')">VERDADERO</div>' +
+                                 '<div class="cp-option cp-red" onclick="revealTF(false, ' + q.ans + ')">FALSO</div>';
+            } else if (gameType === 'reveal') {
+                grid.innerHTML = '<button class="btn-primary" style="font-size:2rem; padding: 2rem;" onclick="revealAns(\'' + q.ans + '\')">Revelar Respuesta</button>' +
+                                 '<h1 id="reveal-text" class="hidden text-shadow" style="font-size: 3rem; margin-top: 2rem; color: #fff;">' + q.ans + '</h1>';
+            } else if (gameType === 'timer') {
+                grid.innerHTML = '<div class="mega-timer text-shadow" id="mega-time">' + q.time + '</div>' +
+                                 '<button class="btn-primary" onclick="startTimer(' + q.time + ')">Iniciar Tiempo</button>';
+            }
+
+            resetTimerBar();
+        }
+
+        function resetTimerBar() {
+            const bar = document.getElementById('timer-fill');
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            setTimeout(() => {
+                bar.style.transition = 'width 15s linear';
+                bar.style.width = '0%';
+            }, 50);
+        }
+
+        function showNextBtn() {
+            document.getElementById('next-btn').classList.remove('hidden');
+        }
+
+        function nextQ() {
+            idx++;
+            if (idx >= db.length) { 
+                alert("¡Juego terminado! Regresando al menú."); 
+                window.location.href = "../index_ninos.html"; 
+            } else { 
+                loadQ(); 
+            }
+        }
+
+        // Action Handlers
+        window.revealAB = () => showNextBtn();
+        window.revealQuiz = (sel, ans) => {
+            const opts = document.querySelectorAll('.cp-option');
+            opts.forEach((o, i) => {
+                if(i === ans) o.classList.add('correct');
+                else o.classList.add('wrong');
+            });
+            showNextBtn();
+        };
+        window.revealTF = (sel, ans) => {
+            const opts = document.querySelectorAll('.cp-option');
+            if(ans) { opts[0].classList.add('correct'); opts[1].classList.add('wrong'); }
+            else { opts[1].classList.add('correct'); opts[0].classList.add('wrong'); }
+            showNextBtn();
+        };
+        window.revealAns = (ans) => {
+            document.getElementById('reveal-text').classList.remove('hidden');
+            showNextBtn();
+        };
+        window.startTimer = (t) => {
+            let left = t;
+            document.getElementById('mega-time').innerText = left;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                left--;
+                document.getElementById('mega-time').innerText = left;
+                if(left <= 0) {
+                    clearInterval(timerInterval);
+                    showNextBtn();
+                }
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
